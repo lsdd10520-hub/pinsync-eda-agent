@@ -58,17 +58,20 @@ async function withCliProjectSession(targetPath, fn, options = {}) {
 
   try {
     session = await bridge.openSession(workEprj3, true);
-    // 等待工程在无头渲染进程加载完毕
+    // 等待工程与原理图文档树在无头渲染进程全部加载完毕
     await bridge.invokeScript(
       session.sessionId,
       `
       await eda.dmt_Project.waitForReady(undefined, 60000);
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 40; i++) {
         const cur = await eda.dmt_Project.getCurrentProjectInfo();
-        if (cur && cur.uuid) return cur;
+        const sch = await eda.dmt_Schematic.getAllSchematicsInfo().catch(() => []);
+        if (cur && cur.uuid && sch && sch.length > 0 && sch[0].page && sch[0].page.length > 0) {
+          return cur;
+        }
         await new Promise(r => eda.sys_Timer.setTimeoutTimer('w-' + Math.random(), 400, r));
       }
-      throw new Error('打开工程超时: ' + __CLI__.args.path);
+      throw new Error('打开工程或加载原理图树超时: ' + __CLI__.args.path);
       `,
       { path: workEprj3 },
       60000
