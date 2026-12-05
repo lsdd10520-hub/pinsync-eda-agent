@@ -1,0 +1,141 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { parseEprj3Project } = require('../parser/eprj3-parser');
+const { auditProject, formatAuditReportMarkdown } = require('../analyzer/electrical-rules');
+const { extractPinBindings, generateFirmwareFiles, writeFirmwareOutput } = require('../codegen/firmware-generator');
+const { applyAutoFixesViaCli } = require('../autofix/sch-patcher');
+const { remapPinsViaCli, diffProjectsAndGenerateEco } = require('../eco/pin-remap-sync');
+const { callModel, getConfiguredProviders, PROVIDERS } = require('../llm/model-client');
+
+/**
+ * 结合大模型对原理图审查报告生成面向电子初学者/工程师的通俗诊断与排查步骤
+ */
+async function explainAuditWithAi(audit, providerId = 'deepseek') {
+  const systemPrompt =
+    '你是 PinSync 嵌入式软硬协同专家。请基于提供的 .eprj3 原理图审查结构化结果，用简明中文向本科电子工程学生解释：(1) 每个致命/严重错误在真实焊板时会导致什么现象；(2) 按优先级给出具体改图操作建议。严禁编造输入中不存在的器件位号或引脚编号。';
+
+  const compactInput = {
+    project: audit.project.name,
+    mcus: audit.mcus,
+    summary: audit.summary,
+    issues: audit.issues.map((i) => ({
+      severity: i.severity,
+      rule: i.rule,
+      title: i.title,
+      location: i.location,
+      suggestion: i.suggestion,
+    })),
+  };
+
+  return await callModel(providerId, {
+    systemPrompt,
+    userPrompt: `请分析以下审查结果：\n${JSON.stringify(compactInput, null, 2)}`,
+  });
+}
+
+/**
+ * 使用大模型把自然语言改版指令解析为严格 JSON 引脚重映射指令，例如：
+ * "把 LED_STATUS 从 PA5 挪到 PA6" -> [{ net: "LED_STATUS", fromPin: "PA5", toPin: "PA6" }]
+ */
+async function parseNaturalRemapInstruction(instruction, model, providerId = 'deepseek') {
+  // 1. 先尝试确定性正则提取（无 API Key 或快速路径均可工作）
+  const regexMatch = instruction.match(
+    /(?:把|将)?\s*([A-Za-z0-9_]+)?\s*从\s*(P[A-D]\d{1,2}|GPIO\d{1,2})\s*(?:挪|改|换|迁移|重映射)?到\s*(P[A-D]\d{1,2}|GPIO\d{1,2})/i
+  );
+  if (regexMatch) {
+    const fromPin = regexMatch[2].toUpperCase();
+    const toPin = regexMatch[3].toUpperCase();
+    const binding = model.bindings.find((b) => b.gpio === fromPin || b.netName === regexMatch[1]);
+    if (binding) {
+      return {
+        source: 'deterministic',
+        mappings: [{ net: binding.netName, fromPin, toPin }],
+      };
+    }
+  }
+
+  // 2. 交由大模型做复杂语义解析
+  const aiRes = await callModel(providerId, {
+    systemPrompt:
+      '你是硬件引脚重映射解析器。根据当前 MCU 引脚绑定表和用户的自然语言指令，仅输出合法 JSON 数组，格式为 [{"net":"网络名","fromPin":"原GPIO","toPin":"目标GPIO"}]，不要输出其他解释文字。',
+    userPrompt: `当前主控引脚绑定：\n${JSON.stringify(model.bindings, null, 2)}\n\n用户指令：${instruction}`,
+  });
+
+  if (!aiRes.ok) {
+    throw new Error(`自然语言指令解析失败（${aiRes.reason || aiRes.error}），请改用显式参数 --from PA5 --to PA6`);
+  }
+
+  const jsonMatch = aiRes.content.match(/\[[\s\S]*\]/);
+  if (!jsonMatch) throw new Error(`模型返回非 JSON 数组: ${aiRes.content}`);
+  return {
+    source: `${aiRes.provider} (${aiRes.model})`,
+    mappings: JSON.parse(jsonMatch[0]),
+  };
+}
+
+/**
+ * 多模型兼容性测试：用同一组真实用例横向运行已配置的全球厂商模型并输出验证报告
+ */
+async function runMultiModelBenchmark(options = {}) {
+  const rootDir = path.resolve(__dirname, '../..');
+  const case1Dir = options.case1Path || path.join(rootDir, 'examples/case1-stm32-audit-fix');
+  const case2Dir = options.case2Path || path.join(rootDir, 'examples/case2-esp32s3-codegen');
+
+  const parsed1 = parseEprj3Project(case1Dir);
+  const audit1 = auditProject(parsed1);
+  const parsed2 = parseEprj3Project(case2Dir);
+  const bindings2 = extractPinBindings(parsed2);
+
+  const providersToTest = options.providers && options.providers.length
+    ? options.providers
+    : Object.keys(PROVIDERS);
+
+  const records = [];
+  for (const pid of providersToTest) {
+    const t1 = await explainAuditWithAi(audit1, pid);
+    const t2 = await callModel(pid, {
+      systemPrompt: '你是嵌入式软件工程师。请仅基于下面真实原理图引脚绑定表，列出一条用于检查串口和 I2C 是否正常工作的简短调试要点，严禁捏造未列出的引脚。',
+      userPrompt: JSON.stringify(bindings2.bindings, null, 2),
+    });
+
+    const verified = t1.ok && t2.ok && t1.content.length > 20 && t2.content.length > 10;
+    records.push({
+      providerId: pid,
+      provider: t1.provider,
+      model: t1.model,
+      status: t1.skipped ? 'SKIPPED_NO_KEY' : verified ? 'PASSED' : 'FAILED',
+      reason: t1.reason || t1.error || t2.error || null,
+      case1DurationMs: t1.durationMs || null,
+      case2DurationMs: t2.durationMs || null,
+      case1Sample: t1.ok ? t1.content.slice(0, 160).replace(/\n+/g, ' ') : null,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  const runsDir = path.join(rootDir, 'runs');
+  fs.mkdirSync(runsDir, { recursive: true });
+  const logPath = path.join(runsDir, 'model-verification-log.json');
+  fs.writeFileSync(logPath, JSON.stringify({ configured: getConfiguredProviders(), records }, null, 2), 'utf8');
+
+  return {
+    logPath: logPath.replace(/\\/g, '/'),
+    records,
+  };
+}
+
+module.exports = {
+  parseEprj3Project,
+  auditProject,
+  formatAuditReportMarkdown,
+  extractPinBindings,
+  generateFirmwareFiles,
+  writeFirmwareOutput,
+  applyAutoFixesViaCli,
+  remapPinsViaCli,
+  diffProjectsAndGenerateEco,
+  explainAuditWithAi,
+  parseNaturalRemapInstruction,
+  runMultiModelBenchmark,
+};
