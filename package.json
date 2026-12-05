@@ -1,0 +1,32 @@
+{
+  "name": "pinsync-eda-agent",
+  "version": "0.1.0",
+  "description": "PinSync 嵌入式软硬协同助手：基于嘉立创EDA CLI 与 .eprj3 工程的原理图电气语义审查、嵌入式固件代码生成与改版挪脚同步 AI Agent",
+  "main": "src/index.js",
+  "bin": {
+    "pinsync": "./bin/pinsync.js"
+  },
+  "scripts": {
+    "test": "node test/run-tests.js",
+    "audit:case1": "node bin/pinsync.js audit examples/case1-stm32-audit-fix",
+    "codegen:case2": "node bin/pinsync.js codegen examples/case2-esp32s3-codegen --platform espidf --out runs/case2-firmware",
+    "remap:case3": "node bin/pinsync.js diff examples/case3-stm32-remap-eco/rev1-before examples/case3-stm32-remap-eco/rev2-after --platform stm32hal --out runs/case3-eco",
+    "benchmark": "node bin/pinsync.js benchmark"
+  },
+  "keywords": [
+    "lceda",
+    "easyeda",
+    "eprj3",
+    "eda",
+    "embedded",
+    "stm32",
+    "esp32",
+    "ai-agent",
+    "pcb"
+  ],
+  "author": "lsdd10520 <lsdd10520@gmail.com>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
