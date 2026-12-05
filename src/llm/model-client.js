@@ -15,6 +15,17 @@ const PROVIDERS = {
     defaultModel: 'deepseek-chat',
     path: '/chat/completions',
   },
+  deepseek_reasoner: {
+    name: 'DeepSeek Reasoner (R1)',
+    type: 'openai-compatible',
+    envKey: 'DEEPSEEK_API_KEY',
+    baseUrlEnv: 'DEEPSEEK_BASE_URL',
+    defaultBaseUrl: 'https://api.deepseek.com',
+    modelEnv: 'DEEPSEEK_REASONER_MODEL',
+    defaultModel: 'deepseek-reasoner',
+    defaultTimeoutMs: 90000,
+    path: '/chat/completions',
+  },
   gemini: {
     name: 'Google Gemini',
     type: 'openai-compatible',
@@ -117,7 +128,7 @@ async function callModel(providerId, req) {
   const endpoint = `${baseUrl}${cfg.path}`;
   const start = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), req.timeoutMs || 45000);
+  const timer = setTimeout(() => controller.abort(), req.timeoutMs || cfg.defaultTimeoutMs || 60000);
 
   try {
     let response;

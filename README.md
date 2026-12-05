@@ -81,19 +81,21 @@ npm test
 
 `PinSync` 内置统一模型适配器（`src/llm/model-client.js`），支持 **同一组测试用例** 横向验证以下厂商：
 - `deepseek`（DeepSeek：`deepseek-chat`）
+- `deepseek_reasoner`（DeepSeek Reasoner：`deepseek-reasoner`）
 - `gemini`（Google Gemini：`gemini-2.5-flash`）
 - `openai`（OpenAI：`gpt-4o-mini`）
 - `qwen`（阿里云通义千问：`qwen-plus`）
 - `anthropic`（Anthropic Claude：`claude-3-5-sonnet-latest`）
 - `siliconflow`（SiliconFlow：`deepseek-ai/DeepSeek-V3`）
+- `custom`（自定义 OpenAI 兼容中转/私有端点）
 
 在 `.env` 中填入对应 Key 后执行：
 ```bash
 npm run benchmark
 # 或指定单个/多个厂商：
-node bin/pinsync.js benchmark --providers deepseek,gemini
+node bin/pinsync.js benchmark --providers deepseek,deepseek_reasoner
 ```
-每次实测结果与耗时、模型版本均会写入 `runs/model-verification-log.json`，便于复现与对比。
+每次实测结果与耗时、模型版本均会写入 `runs/model-verification-log.json`，并自动生成实测对比报告 [MODEL_VERIFICATION.md](./MODEL_VERIFICATION.md)。
 
 ---
 
