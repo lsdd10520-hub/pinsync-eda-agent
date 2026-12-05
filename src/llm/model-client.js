@@ -65,6 +65,16 @@ const PROVIDERS = {
     defaultModel: 'deepseek-ai/DeepSeek-V3',
     path: '/chat/completions',
   },
+  custom: {
+    name: '自定义中转 / 私有端点',
+    type: 'openai-compatible',
+    envKey: 'CUSTOM_API_KEY',
+    baseUrlEnv: 'CUSTOM_BASE_URL',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    modelEnv: 'CUSTOM_MODEL',
+    defaultModel: 'deepseek-chat',
+    path: '/chat/completions',
+  },
 };
 
 function getConfiguredProviders() {
@@ -72,8 +82,11 @@ function getConfiguredProviders() {
     id,
     name: cfg.name,
     model: process.env[cfg.modelEnv] || cfg.defaultModel,
+    baseUrl: process.env[cfg.baseUrlEnv] || cfg.defaultBaseUrl,
     configured: Boolean(process.env[cfg.envKey] && process.env[cfg.envKey].trim()),
     envKey: cfg.envKey,
+    baseUrlEnv: cfg.baseUrlEnv,
+    modelEnv: cfg.modelEnv,
   }));
 }
 

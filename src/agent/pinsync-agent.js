@@ -119,8 +119,27 @@ async function runMultiModelBenchmark(options = {}) {
   const logPath = path.join(runsDir, 'model-verification-log.json');
   fs.writeFileSync(logPath, JSON.stringify({ configured: getConfiguredProviders(), records }, null, 2), 'utf8');
 
+  let reportPath = null;
+  if (records.some((r) => r.status === 'PASSED')) {
+    reportPath = path.join(runsDir, 'MODEL_VERIFICATION.md');
+    const lines = [
+      '# PinSync 多模型真实验证报告',
+      '',
+      `生成时间: ${new Date().toISOString()}`,
+      '',
+      '| 厂商 | 模型 | 状态 | Case1 耗时(ms) | Case2 耗时(ms) | 备注 / 摘要 |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- |',
+    ];
+    for (const r of records) {
+      const note = r.status === 'PASSED' ? (r.case1Sample || 'OK').replace(/\|/g, '/') : (r.reason || r.status);
+      lines.push(`| ${r.provider} | \`${r.model}\` | **${r.status}** | ${r.case1DurationMs ?? '-'} | ${r.case2DurationMs ?? '-'} | ${note} |`);
+    }
+    fs.writeFileSync(reportPath, lines.join('\n') + '\n', 'utf8');
+  }
+
   return {
     logPath: logPath.replace(/\\/g, '/'),
+    reportPath: reportPath ? reportPath.replace(/\\/g, '/') : null,
     records,
   };
 }

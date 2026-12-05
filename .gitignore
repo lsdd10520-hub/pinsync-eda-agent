@@ -6,6 +6,7 @@
 # 依赖与临时输出
 node_modules/
 runs/tmp/
+runs/ui-sandbox/
 *.log
 .DS_Store
 Thumbs.db

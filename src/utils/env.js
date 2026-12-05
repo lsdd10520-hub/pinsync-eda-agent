@@ -32,4 +32,47 @@ function loadEnv(rootDir = path.resolve(__dirname, '../..')) {
   return loaded;
 }
 
-module.exports = { loadEnv };
+/**
+ * 更新或追加 .env 中的键值，保留原有注释和格式，并同步更新 process.env
+ * @param {Record<string, string>} updates
+ * @param {string} [rootDir]
+ * @returns {string}
+ */
+function updateEnvFile(updates, rootDir = path.resolve(__dirname, '../..')) {
+  const envPath = path.join(rootDir, '.env');
+  let lines = [];
+  if (fs.existsSync(envPath)) {
+    lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  }
+
+  const remaining = new Map();
+  for (const [k, v] of Object.entries(updates || {})) {
+    if (!k) continue;
+    const strVal = v == null ? '' : String(v).replace(/[\r\n]/g, '');
+    remaining.set(k.trim(), strVal);
+    process.env[k.trim()] = strVal;
+  }
+
+  const nextLines = lines.map((rawLine) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('#')) return rawLine;
+    const eqIdx = rawLine.indexOf('=');
+    if (eqIdx <= 0) return rawLine;
+    const key = rawLine.slice(0, eqIdx).trim();
+    if (remaining.has(key)) {
+      const val = remaining.get(key);
+      remaining.delete(key);
+      return `${key}=${val}`;
+    }
+    return rawLine;
+  });
+
+  for (const [key, val] of remaining.entries()) {
+    nextLines.push(`${key}=${val}`);
+  }
+
+  fs.writeFileSync(envPath, nextLines.join('\n').replace(/\n+$/, '\n'), 'utf8');
+  return envPath;
+}
+
+module.exports = { loadEnv, updateEnvFile };

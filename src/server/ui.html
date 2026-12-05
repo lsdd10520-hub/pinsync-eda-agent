@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PinSync Web Studio · 嵌入式软硬协同助手</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --accent: #22d3ee;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --purple: #a78bfa;
+      --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      min-height: 100vh;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0.3px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    select, input, textarea {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      outline: none;
+    }
+    select:focus, input:focus, textarea:focus {
+      border-color: var(--primary);
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0891b2);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+    .btn-success {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #fff;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .btn-ghost {
+      background: var(--panel-2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--primary); }
+
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px 24px 36px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 20px; font-weight: 700; font-family: var(--font-mono); }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 47% 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; margin: 0; }
+    .svg-stage {
+      background: #090e1a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 450px;
+      overflow: auto;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    .pin-detail-box {
+      margin-top: 12px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 7px 12px;
+      border-radius: 8px;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .issue-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .issue-card {
+      border-radius: 10px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+    .issue-card.CRITICAL { border-left: 4px solid #ef4444; }
+    .issue-card.ERROR { border-left: 4px solid #f97316; }
+    .issue-card.WARNING { border-left: 4px solid #f59e0b; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+    }
+    .badge-CRITICAL { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .badge-ERROR { background: rgba(249, 115, 22, 0.2); color: #fdba74; }
+    .badge-WARNING { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .badge-OK { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .badge-SKIPPED_NO_KEY { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+    .badge-FAILED { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .badge-PASSED { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+
+    pre.code-box {
+      background: #090e1a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 420px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .alert {
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+      margin: 10px 0;
+      line-height: 1.5;
+    }
+    .alert-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .alert-err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .alert-info { background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select { width: 100%; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: #0f172a; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">PS</div>
+      <div>
+        <h1>PinSync 嵌入式软硬协同助手 <span class="tag-pill">#嘉立创EDA AI生态热身赛</span></h1>
+        <div class="brand-sub">真实 .eprj3 原理图语义解析 · lceda-pro 无头 CLI 自动改图 · 多平台驱动代码生成 &amp; 改版 ECO</div>
+      </div>
+    </div>
+    <div class="controls">
+      <select id="caseSelect" aria-label="选择测试工程"></select>
+      <button class="btn-ghost" id="btnRefresh">重新解析</button>
+      <button class="btn-danger" id="btnResetSandbox" title="将当前沙箱工程还原为原始示例状态">恢复初始样例</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">主控芯片</div>
+        <div class="kpi-value" id="kpiMcu">-</div>
+        <div class="kpi-sub" id="kpiFamily">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">原理图规模</div>
+        <div class="kpi-value" id="kpiScale">-</div>
+        <div class="kpi-sub" id="kpiWorkDir">沙箱路径加载中</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">电气审查隐患</div>
+        <div class="kpi-value" id="kpiIssues">-</div>
+        <div class="kpi-sub" id="kpiSeverity">等待解析</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">已识别引脚绑定</div>
+        <div class="kpi-value" id="kpiBindings">-</div>
+        <div class="kpi-sub" id="kpiFingerprint">指纹: -</div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <!-- 左侧：交互式芯片封装引脚图 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">交互式芯片封装引脚图（点击任意引脚查看网络与隐患）</h2>
+          <span class="badge badge-OK" id="pkgBadge">-</span>
+        </div>
+        <div class="svg-stage" id="svgStage">
+          <div style="color: var(--muted); font-size: 13px;">正在从 .eprj3 加载真实引脚映射...</div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><i class="dot" style="background:#ef4444"></i>CRITICAL/ERROR 冲突</span>
+          <span class="legend-item"><i class="dot" style="background:#f59e0b"></i>WARNING 隐患</span>
+          <span class="legend-item"><i class="dot" style="background:#0ea5e9"></i>外设总线 (I2C/UART/SPI)</span>
+          <span class="legend-item"><i class="dot" style="background:#10b981"></i>普通 GPIO</span>
+          <span class="legend-item"><i class="dot" style="background:#a78bfa"></i>电源/BOOT/调试</span>
+          <span class="legend-item"><i class="dot" style="background:#475569"></i>悬空/未分配</span>
+        </div>
+        <div class="pin-detail-box" id="pinDetailBox">
+          点击芯片周围任意引脚，即可查看它的<strong>物理脚号、GPIO、所属网络、5V 耐压能力</strong>及关联的审查建议。
+        </div>
+      </div>
+
+      <!-- 右侧：四大功能工作台 -->
+      <div class="card">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="audit">1. 电气审查 &amp; CLI 修复</button>
+          <button class="tab-btn" data-tab="codegen">2. 多平台驱动代码生成</button>
+          <button class="tab-btn" data-tab="remap">3. 自然语言改版 ECO</button>
+          <button class="tab-btn" data-tab="models">4. 多模型配置 &amp; 实测</button>
+        </div>
+
+        <!-- Tab 1: 电气审查 & CLI 一键修复 -->
+        <div class="tab-panel active" id="tab-audit">
+          <div class="row" style="margin-bottom:10px;">
+            <button class="btn-success" id="btnAutoFix">⚡ 调用 lceda-pro CLI 一键修复原理图</button>
+            <button class="btn-primary" id="btnAiExplain">🤖 大模型通俗解释报错</button>
+          </div>
+          <div id="fixBanner"></div>
+          <div id="aiExplainBox"></div>
+          <div class="issue-list" id="issueList"></div>
+        </div>
+
+        <!-- Tab 2: 多平台代码生成 -->
+        <div class="tab-panel" id="tab-codegen">
+          <div class="row" style="margin-bottom:12px;">
+            <label style="font-size:13px;color:var(--muted);">目标框架:</label>
+            <select id="codegenPlatform">
+              <option value="auto">自动识别主控框架</option>
+              <option value="stm32hal">STM32 HAL (C)</option>
+              <option value="espidf">ESP-IDF v5 (C)</option>
+              <option value="arduino">Arduino BSP (C++)</option>
+            </select>
+            <button class="btn-primary" id="btnGenCode">生成驱动代码</button>
+            <button class="btn-ghost" id="btnCopyCode">复制当前文件</button>
+          </div>
+          <div class="row" id="codeFileTabs" style="margin-bottom:8px;"></div>
+          <pre class="code-box" id="codeViewer">点击「生成驱动代码」从当前 .eprj3 提取外设引脚并生成完整头文件与初始化模板。</pre>
+        </div>
+
+        <!-- Tab 3: 自然语言改版 ECO -->
+        <div class="tab-panel" id="tab-remap">
+          <div class="alert alert-info">
+            在沙箱中真实调用 <code>lceda-pro.exe</code> 无头 CLI 修改原理图网标，跑官方 ERC 校验后同步更新 C 代码并生成 <code>HARDWARE_SYNC_ECO.md</code>。
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>自然语言改版指令</label>
+            <input id="remapInstruction" type="text" value="把 LED_STATUS 从 PA5 挪到 PA6" placeholder="例如：把 LED_STATUS 从 PA5 挪到 PA6" />
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <select id="remapPlatform">
+              <option value="auto">自动目标平台</option>
+              <option value="stm32hal">STM32 HAL</option>
+              <option value="espidf">ESP-IDF</option>
+              <option value="arduino">Arduino</option>
+            </select>
+            <button class="btn-primary" id="btnRunRemap">执行改版重映射</button>
+            <button class="btn-ghost" id="btnDemoSafeRemap">演示正常改版 (PA5→PA6)</button>
+            <button class="btn-danger" id="btnDemoConflictRemap">演示冲突拦截 (PA5→PB0)</button>
+          </div>
+          <div id="remapBanner"></div>
+          <pre class="code-box" id="ecoOutput" style="display:none;"></pre>
+        </div>
+
+        <!-- Tab 4: 多模型配置 & 实测 -->
+        <div class="tab-panel" id="tab-models">
+          <div class="alert alert-info">
+            所有密钥仅保存在本地 <code>.env</code>（已加入 <code>.gitignore</code>），绝不会写入代码仓库或公开日志。支持官方接口与自定义 OpenAI 兼容中转地址。
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label>选择模型厂商</label>
+              <select id="modelProvider"></select>
+            </div>
+            <div class="field">
+              <label>API Base URL（可填中转地址）</label>
+              <input id="modelBaseUrl" type="text" placeholder="https://api.deepseek.com" />
+            </div>
+            <div class="field">
+              <label>模型名称 (Model ID)</label>
+              <input id="modelName" type="text" placeholder="deepseek-chat" />
+            </div>
+            <div class="field">
+              <label>API Key（留空则不覆盖原值）</label>
+              <input id="modelApiKey" type="password" placeholder="sk-..." />
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <button class="btn-primary" id="btnSaveAndTestModel">保存配置并测试连通性</button>
+            <button class="btn-ghost" id="btnRunBenchmark">运行已配置模型横向对比实测</button>
+          </div>
+          <div id="modelStatusBanner"></div>
+          <div id="modelTableWrap"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      projects: [],
+      currentCaseId: 'case1-stm32-audit-fix',
+      inspectData: null,
+      providers: [],
+      codeFiles: {},
+      activeCodeFile: '',
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    async function api(url, method = 'GET', body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok) {
+        const err = new Error(data.error || `HTTP ${res.status}`);
+        err.payload = data;
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function setLoading(btn, loading, textWhenDone) {
+      if (!btn) return;
+      if (loading) {
+        btn.dataset.orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '执行中...';
+      } else {
+        btn.disabled = false;
+        btn.textContent = textWhenDone || btn.dataset.orig || btn.textContent;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function getPinColor(pin) {
+      if (pin.severity === 'critical' || pin.severity === 'error') return '#ef4444';
+      if (pin.severity === 'warning') return '#f59e0b';
+      if (pin.role === 'POWER' || pin.role === 'GND' || pin.role === 'BOOT' || pin.role === 'DEBUG') return '#8b5cf6';
+      if (pin.role === 'I2C' || pin.role === 'UART' || pin.role === 'SPI') return '#0ea5e9';
+      if (pin.net && pin.net !== 'NC') return '#10b981';
+      return '#475569';
+    }
+
+    function renderChipSvg(chipLayout) {
+      const stage = $('svgStage');
+      $('pkgBadge').textContent = chipLayout.packageType || 'NO_MCU';
+      if (!chipLayout.hasMcu || !chipLayout.pins.length) {
+        stage.innerHTML = `<div style="text-align:center;color:var(--muted);padding:32px;">
+          <div style="font-size:16px;font-weight:700;color:#e2e8f0;margin-bottom:8px;">${escapeHtml(chipLayout.mcuTitle)}</div>
+          <div>此工程为纯模拟/电源电路，无需提取 MCU 引脚映射表。</div>
+        </div>`;
+        return;
+      }
+
+      const sides = { left: [], bottom: [], right: [], top: [] };
+      for (const p of chipLayout.pins) {
+        sides[p.side || 'left'].push(p);
+      }
+
+      const maxV = Math.max(sides.left.length, sides.right.length, 6);
+      const maxH = Math.max(sides.top.length, sides.bottom.length, 6);
+      const pitch = 24;
+      const bodyW = Math.max(220, maxH * pitch + 48);
+      const bodyH = Math.max(220, maxV * pitch + 48);
+      const padX = 160;
+      const padY = 95;
+      const svgW = bodyW + padX * 2;
+      const svgH = bodyH + padY * 2;
+      const bx = padX;
+      const by = padY;
+
+      let els = [];
+      els.push(`<rect x="${bx}" y="${by}" width="${bodyW}" height="${bodyH}" rx="12" fill="#131c31" stroke="#38bdf8" stroke-width="2" />`);
+      els.push(`<circle cx="${bx + 18}" cy="${by + 18}" r="5" fill="#38bdf8" opacity="0.85" />`);
+      els.push(`<text x="${bx + bodyW / 2}" y="${by + bodyH / 2 - 8}" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="700" font-family="monospace">${escapeHtml(chipLayout.mcuTitle)}</text>`);
+      els.push(`<text x="${bx + bodyW / 2}" y="${by + bodyH / 2 + 14}" text-anchor="middle" fill="#94a3b8" font-size="12" font-family="monospace">${escapeHtml(chipLayout.mcuDesignator)} · ${escapeHtml(chipLayout.packageType)}</text>`);
+
+      const drawPin = (pin, x1, y1, w, h, lx, ly, anchor) => {
+        const color = getPinColor(pin);
+        const label = pin.net && pin.net !== 'NC' ? `${pin.pinName} [${pin.net}]` : pin.pinName;
+        els.push(`<g class="svg-pin" data-pin="${escapeHtml(pin.pinNumber)}" style="cursor:pointer;">`);
+        els.push(`<rect x="${x1}" y="${y1}" width="${w}" height="${h}" rx="3" fill="${color}" stroke="#0b1120" stroke-width="1" />`);
+        els.push(`<text x="${lx}" y="${ly}" text-anchor="${anchor}" dominant-baseline="middle" fill="${pin.severity === 'ok' || pin.severity === 'unused' ? '#cbd5e1' : '#fecaca'}" font-size="10.5" font-family="monospace">${escapeHtml(label)}</text>`);
+        els.push(`</g>`);
+      };
+
+      const startY = by + (bodyH - (sides.left.length - 1) * pitch) / 2;
+      sides.left.forEach((pin, i) => {
+        const cy = startY + i * pitch;
+        drawPin(pin, bx - 18, cy - 6, 18, 12, bx - 24, cy, 'end');
+      });
+
+      const startYr = by + (bodyH - (sides.right.length - 1) * pitch) / 2;
+      sides.right.forEach((pin, i) => {
+        const cy = startYr + i * pitch;
+        drawPin(pin, bx + bodyW, cy - 6, 18, 12, bx + bodyW + 24, cy, 'start');
+      });
+
+      const startXb = bx + (bodyW - (sides.bottom.length - 1) * pitch) / 2;
+      sides.bottom.forEach((pin, i) => {
+        const cx = startXb + i * pitch;
+        const color = getPinColor(pin);
+        const label = pin.net && pin.net !== 'NC' ? `${pin.pinName}[${pin.net}]` : pin.pinName;
+        els.push(`<g class="svg-pin" data-pin="${escapeHtml(pin.pinNumber)}" style="cursor:pointer;">`);
+        els.push(`<rect x="${cx - 6}" y="${by + bodyH}" width="12" height="18" rx="3" fill="${color}" stroke="#0b1120" stroke-width="1" />`);
+        els.push(`<text x="${cx}" y="${by + bodyH + 24}" transform="rotate(52 ${cx} ${by + bodyH + 24})" text-anchor="start" fill="${pin.severity === 'ok' || pin.severity === 'unused' ? '#cbd5e1' : '#fecaca'}" font-size="10" font-family="monospace">${escapeHtml(label)}</text>`);
+        els.push(`</g>`);
+      });
+
+      const startXt = bx + (bodyW - (sides.top.length - 1) * pitch) / 2;
+      sides.top.forEach((pin, i) => {
+        const cx = startXt + i * pitch;
+        const color = getPinColor(pin);
+        const label = pin.net && pin.net !== 'NC' ? `${pin.pinName}[${pin.net}]` : pin.pinName;
+        els.push(`<g class="svg-pin" data-pin="${escapeHtml(pin.pinNumber)}" style="cursor:pointer;">`);
+        els.push(`<rect x="${cx - 6}" y="${by - 18}" width="12" height="18" rx="3" fill="${color}" stroke="#0b1120" stroke-width="1" />`);
+        els.push(`<text x="${cx}" y="${by - 24}" transform="rotate(-52 ${cx} ${by - 24})" text-anchor="start" fill="${pin.severity === 'ok' || pin.severity === 'unused' ? '#cbd5e1' : '#fecaca'}" font-size="10" font-family="monospace">${escapeHtml(label)}</text>`);
+        els.push(`</g>`);
+      });
+
+      stage.innerHTML = `<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" xmlns="http://www.w3.org/2000/svg">${els.join('')}</svg>`;
+      stage.querySelectorAll('.svg-pin').forEach((g) => {
+        g.addEventListener('click', () => {
+          const pn = g.getAttribute('data-pin');
+          const found = chipLayout.pins.find((x) => String(x.pinNumber) === String(pn));
+          if (found) showPinDetail(found);
+        });
+      });
+    }
+
+    function showPinDetail(pin) {
+      const box = $('pinDetailBox');
+      const issueHtml = pin.issues.length
+        ? pin.issues.map((i) => `<div style="margin-top:6px;color:#fca5a5;">• [${escapeHtml(i.severity)}] ${escapeHtml(i.title)} — ${escapeHtml(i.suggestion)}</div>`).join('')
+        : '<div style="margin-top:6px;color:#6ee7b7;">• 当前引脚未检测到规则冲突</div>';
+      box.innerHTML = `
+        <div><strong>Pin ${escapeHtml(pin.pinNumber)} (${escapeHtml(pin.pinName)})</strong> · GPIO: <code>${escapeHtml(pin.gpio)}</code> · 角色: <code>${escapeHtml(pin.role)}</code></div>
+        <div style="margin-top:4px;color:var(--muted);">当前连接网络: <strong style="color:#fff;">${escapeHtml(pin.net || '未连接')}</strong> · 5V 耐压: <strong>${pin.fiveVoltTolerant ? '支持 (FT)' : '不支持 (仅 3.3V)'}</strong></div>
+        ${issueHtml}
+      `;
+    }
+
+    function renderInspect(data) {
+      state.inspectData = data;
+      const { audit, bindingsModel, chipLayout, project, workDir } = data;
+      $('kpiMcu').textContent = chipLayout.hasMcu ? chipLayout.mcuTitle : '无 MCU';
+      $('kpiFamily').textContent = chipLayout.hasMcu ? `${chipLayout.family} (${chipLayout.mcuDesignator})` : project.name;
+      $('kpiScale').textContent = `${audit.summary.totalComponents} 器件 / ${audit.summary.totalNets} 网络`;
+      $('kpiWorkDir').textContent = `沙箱: ${workDir.split('/').slice(-2).join('/')}`;
+      $('kpiIssues').textContent = `${audit.summary.totalIssues} 条`;
+      $('kpiIssues').style.color = audit.summary.totalIssues === 0 ? '#10b981' : '#f87171';
+      $('kpiSeverity').textContent = `致命 ${audit.summary.critical} · 严重 ${audit.summary.error} · 警告 ${audit.summary.warning}`;
+      $('kpiBindings').textContent = `${bindingsModel.bindings.length} 路外设`;
+      $('kpiFingerprint').textContent = `指纹: ${bindingsModel.fingerprint}`;
+
+      renderChipSvg(chipLayout);
+      renderIssues(audit.issues);
+    }
+
+    function renderIssues(issues) {
+      const wrap = $('issueList');
+      if (!issues.length) {
+        wrap.innerHTML = `<div class="alert alert-ok">✅ 恭喜！当前工程未检出电气连接与跨协议隐患（0 Critical / 0 Error / 0 Warning）。</div>`;
+        return;
+      }
+      wrap.innerHTML = issues.map((iss) => `
+        <div class="issue-card ${escapeHtml(iss.severity)}">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+            <div>
+              <span class="badge badge-${escapeHtml(iss.severity)}">${escapeHtml(iss.severity)}</span>
+              <strong style="margin-left:6px;">${escapeHtml(iss.title)}</strong>
+            </div>
+            <span style="font-size:11px;color:var(--muted);">${iss.autoFixable ? '✨ 支持 CLI 自动修复' : '需人工核对'}</span>
+          </div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:4px;"><strong>位置:</strong> ${escapeHtml(iss.location)}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${escapeHtml(iss.detail)}</div>
+          <div style="font-size:12px;color:#7dd3fc;"><strong>修复建议:</strong> ${escapeHtml(iss.suggestion)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function loadCase(caseId) {
+      state.currentCaseId = caseId;
+      $('fixBanner').innerHTML = '';
+      $('aiExplainBox').innerHTML = '';
+      $('remapBanner').innerHTML = '';
+      $('ecoOutput').style.display = 'none';
+      const data = await api('/api/inspect', 'POST', { caseId });
+      renderInspect(data);
+    }
+
+    function renderCodeTabs(files) {
+      state.codeFiles = files || {};
+      const names = Object.keys(state.codeFiles);
+      const wrap = $('codeFileTabs');
+      wrap.innerHTML = '';
+      if (!names.length) return;
+      state.activeCodeFile = names[0];
+      names.forEach((name, idx) => {
+        const b = document.createElement('button');
+        b.className = idx === 0 ? 'btn-primary' : 'btn-ghost';
+        b.textContent = name;
+        b.addEventListener('click', () => {
+          state.activeCodeFile = name;
+          $('codeViewer').textContent = state.codeFiles[name];
+          wrap.querySelectorAll('button').forEach((x) => x.className = 'btn-ghost');
+          b.className = 'btn-primary';
+        });
+        wrap.appendChild(b);
+      });
+      $('codeViewer').textContent = state.codeFiles[names[0]];
+    }
+
+    function renderModelsTable(providers, records = null) {
+      state.providers = providers;
+      const sel = $('modelProvider');
+      const currentVal = sel.value || 'deepseek';
+      sel.innerHTML = providers.map((p) => `<option value="${p.id}">${p.name} (${p.configured ? '已填Key' : '未配置'})</option>`).join('');
+      if (providers.some((p) => p.id === currentVal)) sel.value = currentVal;
+      syncModelInputs();
+
+      const rows = (records || providers.map((p) => ({
+        provider: p.name,
+        model: p.model,
+        status: p.configured ? 'CONFIGURED' : 'SKIPPED_NO_KEY',
+        case1DurationMs: '-',
+        reason: p.configured ? `BaseURL: ${p.baseUrl}` : `等待填写 ${p.envKey}`,
+      }))).map((r) => `
+        <tr>
+          <td>${escapeHtml(r.provider)}</td>
+          <td><code>${escapeHtml(r.model)}</code></td>
+          <td><span class="badge badge-${escapeHtml(r.status)}">${escapeHtml(r.status)}</span></td>
+          <td>${r.case1DurationMs ?? '-'}</td>
+          <td>${escapeHtml(r.reason || r.case1Sample || 'OK')}</td>
+        </tr>
+      `).join('');
+
+      $('modelTableWrap').innerHTML = `
+        <table>
+          <thead><tr><th>厂商</th><th>模型</th><th>状态</th><th>耗时(ms)</th><th>说明</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    function syncModelInputs() {
+      const p = state.providers.find((x) => x.id === $('modelProvider').value);
+      if (!p) return;
+      $('modelBaseUrl').value = p.baseUrl || '';
+      $('modelName').value = p.model || '';
+      $('modelApiKey').value = '';
+    }
+
+    async function init() {
+      const [projRes, modelRes] = await Promise.all([api('/api/projects'), api('/api/models')]);
+      state.projects = projRes.projects;
+      $('caseSelect').innerHTML = state.projects.map((p) => `<option value="${p.id}">${escapeHtml(p.title)}</option>`).join('');
+      renderModelsTable(modelRes.providers);
+      await loadCase($('caseSelect').value);
+    }
+
+    // Tab 切换
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        $(`tab-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    $('caseSelect').addEventListener('change', (e) => loadCase(e.target.value));
+    $('btnRefresh').addEventListener('click', () => loadCase($('caseSelect').value));
+    $('btnResetSandbox').addEventListener('click', async () => {
+      const btn = $('btnResetSandbox');
+      setLoading(btn, true);
+      try {
+        const data = await api('/api/reset-sandbox', 'POST', { caseId: state.currentCaseId });
+        renderInspect(data);
+        $('fixBanner').innerHTML = '<div class="alert alert-info">沙箱工程已还原为原始测试用例状态。</div>';
+      } finally {
+        setLoading(btn, false, '恢复初始样例');
+      }
+    });
+
+    $('btnAutoFix').addEventListener('click', async () => {
+      const btn = $('btnAutoFix');
+      setLoading(btn, true);
+      $('fixBanner').innerHTML = '<div class="alert alert-info">正在启动嘉立创EDA专业版无头 CLI (lceda-pro.exe) 执行自动加电阻与反接修正...</div>';
+      try {
+        const data = await api('/api/autofix', 'POST', { caseId: state.currentCaseId });
+        renderInspect(data);
+        const applied = data.fixResult.applied || [];
+        const erc = data.fixResult.ercCheck;
+        $('fixBanner').innerHTML = `
+          <div class="alert alert-ok">
+            ✅ <strong>CLI 自动修复完成！</strong> 共执行 ${applied.length} 项原理图修改：${applied.map((a) => escapeHtml(a.description || a.action)).join('；')}<br/>
+            官方 ERC 结果：<code>${erc ? `${erc.passed ? 'PASSED' : 'FAILED'} (${erc.errorCount} Errors, ${erc.warningCount} Warnings)` : '已完成'}</code> · 剩余本地规则隐患：<strong>${data.audit.summary.totalIssues} 条</strong>
+          </div>`;
+      } catch (err) {
+        $('fixBanner').innerHTML = `<div class="alert alert-err">修复失败: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        setLoading(btn, false, '⚡ 调用 lceda-pro CLI 一键修复原理图');
+      }
+    });
+
+    $('btnAiExplain').addEventListener('click', async () => {
+      const btn = $('btnAiExplain');
+      setLoading(btn, true);
+      try {
+        const res = await api('/api/audit-ai', 'POST', {
+          caseId: state.currentCaseId,
+          providerId: $('modelProvider').value || 'deepseek',
+        });
+        const r = res.result;
+        if (r.ok) {
+          $('aiExplainBox').innerHTML = `<div class="alert alert-info"><strong>🤖 ${escapeHtml(r.provider)} (${escapeHtml(r.model)}) 解读：</strong><pre class="code-box" style="margin-top:8px;">${escapeHtml(r.content)}</pre></div>`;
+        } else {
+          $('aiExplainBox').innerHTML = `<div class="alert alert-err">模型暂不可用 (${escapeHtml(r.reason || r.error)})。可前往「4. 多模型配置 &amp; 实测」填入有效 API Key 或中转地址。</div>`;
+        }
+      } finally {
+        setLoading(btn, false, '🤖 大模型通俗解释报错');
+      }
+    });
+
+    $('btnGenCode').addEventListener('click', async () => {
+      const btn = $('btnGenCode');
+      setLoading(btn, true);
+      try {
+        const res = await api('/api/codegen', 'POST', {
+          caseId: state.currentCaseId,
+          platform: $('codegenPlatform').value,
+        });
+        renderCodeTabs(res.files);
+      } finally {
+        setLoading(btn, false, '生成驱动代码');
+      }
+    });
+
+    $('btnCopyCode').addEventListener('click', async () => {
+      if (!state.activeCodeFile || !state.codeFiles[state.activeCodeFile]) return;
+      await navigator.clipboard.writeText(state.codeFiles[state.activeCodeFile]);
+      $('btnCopyCode').textContent = '已复制 ✓';
+      setTimeout(() => { $('btnCopyCode').textContent = '复制当前文件'; }, 1400);
+    });
+
+    async function runRemap(instructionText) {
+      const btn = $('btnRunRemap');
+      setLoading(btn, true);
+      $('remapBanner').innerHTML = '<div class="alert alert-info">正在通过 lceda-pro CLI 修改原理图网标并校验引脚冲突...</div>';
+      try {
+        const data = await api('/api/remap', 'POST', {
+          caseId: state.currentCaseId,
+          instruction: instructionText,
+          platform: $('remapPlatform').value,
+          providerId: $('modelProvider').value || 'deepseek',
+        });
+        renderInspect(data);
+        const eco = data.ecoResult;
+        $('remapBanner').innerHTML = `
+          <div class="alert alert-ok">
+            ✅ <strong>软硬同步改版成功！</strong> 指纹变更：<code>${escapeHtml(eco.oldFingerprint)}</code> → <code>${escapeHtml(eco.newFingerprint)}</code> · 官方 ERC：<code>${eco.ercCheck?.passed ? 'PASSED' : 'CHECKED'}</code>
+          </div>`;
+        $('ecoOutput').style.display = 'block';
+        $('ecoOutput').textContent = eco.ecoMarkdown;
+      } catch (err) {
+        $('remapBanner').innerHTML = `<div class="alert alert-err">🛡️ <strong>引脚冲突安全拦截：</strong> ${escapeHtml(err.message)}</div>`;
+      } finally {
+        setLoading(btn, false, '执行改版重映射');
+      }
+    }
+
+    $('btnRunRemap').addEventListener('click', () => runRemap($('remapInstruction').value));
+    $('btnDemoSafeRemap').addEventListener('click', async () => {
+      if (state.currentCaseId !== 'case3-stm32-remap-eco') {
+        $('caseSelect').value = 'case3-stm32-remap-eco';
+        await loadCase('case3-stm32-remap-eco');
+      }
+      $('remapInstruction').value = '把 LED_STATUS 从 PA5 挪到 PA6';
+      await runRemap('把 LED_STATUS 从 PA5 挪到 PA6');
+    });
+    $('btnDemoConflictRemap').addEventListener('click', async () => {
+      if (state.currentCaseId !== 'case3-stm32-remap-eco') {
+        $('caseSelect').value = 'case3-stm32-remap-eco';
+        await loadCase('case3-stm32-remap-eco');
+      }
+      $('remapInstruction').value = '把 LED_STATUS 从 PA5 挪到 PB0';
+      await runRemap('把 LED_STATUS 从 PA5 挪到 PB0');
+    });
+
+    $('modelProvider').addEventListener('change', syncModelInputs);
+    $('btnSaveAndTestModel').addEventListener('click', async () => {
+      const btn = $('btnSaveAndTestModel');
+      setLoading(btn, true);
+      try {
+        const res = await api('/api/models/save', 'POST', {
+          providerId: $('modelProvider').value,
+          baseUrl: $('modelBaseUrl').value,
+          model: $('modelName').value,
+          apiKey: $('modelApiKey').value || undefined,
+          testConnection: true,
+        });
+        renderModelsTable(res.providers);
+        const tr = res.testResult;
+        $('modelStatusBanner').innerHTML = tr && tr.ok
+          ? `<div class="alert alert-ok">✅ 配置已保存至本地 .env，连通性测试通过！（耗时 ${tr.durationMs}ms，回复: ${escapeHtml(tr.content)}）</div>`
+          : `<div class="alert alert-err">⚠️ 已写入本地 .env，但连通测试未通过：${escapeHtml(tr?.reason || tr?.error || '未知错误')}</div>`;
+      } finally {
+        setLoading(btn, false, '保存配置并测试连通性');
+      }
+    });
+
+    $('btnRunBenchmark').addEventListener('click', async () => {
+      const btn = $('btnRunBenchmark');
+      setLoading(btn, true);
+      try {
+        const res = await api('/api/models/benchmark', 'POST', {});
+        renderModelsTable(res.providers, res.records);
+        $('modelStatusBanner').innerHTML = `<div class="alert alert-info">横向对比测试完成，日志已保存至 <code>${escapeHtml(res.logPath)}</code>${res.reportPath ? `，验证报告：<code>${escapeHtml(res.reportPath)}</code>` : ''}</div>`;
+      } finally {
+        setLoading(btn, false, '运行已配置模型横向对比实测');
+      }
+    });
+
+    init().catch((err) => {
+      $('svgStage').innerHTML = `<div class="alert alert-err">初始化失败: ${escapeHtml(err.message)}</div>`;
+    });
+  </script>
+</body>
+</html>

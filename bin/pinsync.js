@@ -6,6 +6,7 @@ const path = require('path');
 const { loadEnv } = require('../src/utils/env');
 const { LcedaCliBridge } = require('../src/bridge/lceda-cli');
 const { getConfiguredProviders } = require('../src/llm/model-client');
+const { startWebServer } = require('../src/server/web-server');
 const {
   parseEprj3Project,
   auditProject,
@@ -54,6 +55,7 @@ PinSync 嵌入式软硬协同助手 (v0.1.0)
   pinsync codegen <eprj3路径> [--platform auto|stm32hal|espidf|arduino] [--out 目录]
   pinsync remap <eprj3路径> (--from PA5 --to PA6 | --ask "把状态灯从PA5改到PA6") [--platform ...] [--out 目录]
   pinsync diff <旧eprj3> <新eprj3> [--platform ...] [--out 目录]
+  pinsync ui [--port 3456]                        启动交互式芯片引脚可视化 Web Studio
   pinsync benchmark [--providers deepseek,gemini] 对已配置大模型执行同一组样例横向兼容性实测
 `);
 }
@@ -193,6 +195,15 @@ PinSync 嵌入式软硬协同助手 (v0.1.0)
       耗时ms: r.case1DurationMs || '-',
       备注: r.reason || 'OK',
     })));
+    return;
+  }
+
+  if (command === 'ui') {
+    const port = flags.port ? parseInt(String(flags.port), 10) : 3456;
+    const host = typeof flags.host === 'string' ? flags.host : '127.0.0.1';
+    const info = await startWebServer({ port, host });
+    console.log(`PinSync Web Studio 已启动: ${info.url}`);
+    console.log('按 Ctrl+C 停止服务');
     return;
   }
 
