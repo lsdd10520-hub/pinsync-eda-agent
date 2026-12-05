@@ -10,3 +10,5 @@
 | **G4** | 原理图直出嵌入式代码 | 根据主控外设拓扑识别 LED 有效电平、按键、I2C、UART、ADC，生成 `board_pins.h` 与驱动初始化骨架 | Case 2（`espidf` / `arduino`）<br>Case 3（`stm32hal`） | `npm run codegen:case2` | 输出 `board_pins.h`、`board_init.*` 与 `HARDWARE_PINOUT.md`，引脚与原理图 100% 一致 |
 | **G5** | 改版挪脚与软硬联动同步 | 通过 `lceda-pro` CLI 增量重映射引脚（`PA5 -> PA6`）并拦截被占用引脚异常，同步更新固件与 `ECO_CHANGELOG.md` | **正常场景**：Case 3 改版同步<br>**异常场景**：挪脚至已占用的 `PB0` | `npm test`（Test 3）与 `npm run remap:case3` | `.esch2` 与 `board_pins.h` 同步变为 `PA6`/`GPIO_PIN_6`，输出 ECO 对比单；冲突挪脚被拦截 |
 | **G6** | 多厂商大模型横向实测 | 同一组测试案例切换不同厂商模型接口运行解读与调试要点，记录耗时、模型名与通过状态 | 配置 `.env` 中的厂商 API Key 后批量实测 | `npm run benchmark` | 在 `runs/model-verification-log.json` 输出各厂商实测日志与对比表 |
+| **G7** | Web Studio 可视化工作台 | 浏览器可视化展示 LQFP-48 / ESP32-S3 引脚着色图、CLI 一键修图、多平台代码生成与交互式 ECO 演示 | 沙箱隔离运行 Case 1/2/3 与冲突拦截演示 | `npm run ui`（访问 `http://127.0.0.1:3456`） | 交互式引脚 SVG 实时高亮隐患与更新状态，`examples/` 原始工程不受污染 |
+| **G8** | 标准 stdio MCP 服务 | 作为标准 MCP 工具服务器暴露 5 个硬件工程工具，支持 Antigravity / Cursor / Claude Desktop 挂载 | JSON-RPC `initialize` → `tools/list` → `tools/call` | `npm run mcp` 或 `npm test`（Test 4） | 返回 5 个完整 JSON Schema 工具并可执行 `.eprj3` 真实审查与改图 |

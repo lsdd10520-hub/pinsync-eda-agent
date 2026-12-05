@@ -5,4 +5,5 @@ module.exports = {
   ...require('./agent/pinsync-agent'),
   ...require('./llm/model-client'),
   ...require('./server/web-server'),
+  ...require('./mcp/mcp-server'),
 };

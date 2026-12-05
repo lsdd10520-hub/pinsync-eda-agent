@@ -12,7 +12,8 @@
     "codegen:case2": "node bin/pinsync.js codegen examples/case2-esp32s3-codegen --platform espidf --out runs/case2-firmware",
     "remap:case3": "node bin/pinsync.js diff examples/case3-stm32-remap-eco/rev1-before examples/case3-stm32-remap-eco/rev2-after --platform stm32hal --out runs/case3-eco",
     "benchmark": "node bin/pinsync.js benchmark",
-    "ui": "node bin/pinsync.js ui"
+    "ui": "node bin/pinsync.js ui",
+    "mcp": "node bin/pinsync.js mcp"
   },
   "keywords": [
     "lceda",

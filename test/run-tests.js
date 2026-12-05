@@ -3,6 +3,8 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
+const { startWebServer } = require('../src/server/web-server');
 
 const {
   parseEprj3Project,
@@ -107,6 +109,99 @@ async function testCase3RemapAndEcoSync() {
   console.log('  ✓ CLI 挪脚改版、固件同步更新、ECO 生成及冲突引脚拦截测试全部通过！');
 }
 
+async function testWebStudioAndMcpServer() {
+  console.log('\n[Test 4] PinSync Web Studio API 与 stdio MCP Server 端到端测试...');
+  // 1. Web Studio HTTP API (ephemeral port)
+  const web = await startWebServer({ port: 0, host: '127.0.0.1' });
+  try {
+    const projRes = await (await fetch(`${web.url}/api/projects`)).json();
+    assert.strictEqual(projRes.ok, true);
+    assert(projRes.projects.length >= 3, '应至少列出 3 个内置示例工程');
+
+    const inspRes = await (await fetch(`${web.url}/api/inspect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caseId: 'case1-stm32-audit-fix' }),
+    })).json();
+    assert.strictEqual(inspRes.ok, true);
+    assert.strictEqual(inspRes.chipLayout.pins.length, 48);
+    assert(inspRes.audit.summary.totalIssues >= 4);
+
+    const cgRes = await (await fetch(`${web.url}/api/codegen`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caseId: 'case2-esp32s3-codegen', platform: 'espidf' }),
+    })).json();
+    assert.strictEqual(cgRes.ok, true);
+    assert(cgRes.files['board_pins.h'].includes('GPIO_NUM_8'));
+  } finally {
+    await new Promise((r) => web.server.close(r));
+  }
+
+  // 2. stdio MCP Server JSON-RPC
+  await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(ROOT, 'bin/pinsync.js'), 'mcp'], {
+      cwd: ROOT,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error('MCP Server 测试超时'));
+    }, 15000);
+
+    let buf = '';
+    const responses = new Map();
+    child.stdout.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        responses.set(msg.id, msg);
+      }
+
+      if (responses.has(1) && responses.has(2) && responses.has(3)) {
+        clearTimeout(timer);
+        try {
+          const init = responses.get(1);
+          assert.strictEqual(init.result.serverInfo.name, 'pinsync-eda-agent');
+          const list = responses.get(2);
+          assert.strictEqual(list.result.tools.length, 5, 'MCP 应暴露 5 个硬件协同工具');
+          const call = responses.get(3);
+          assert(!call.result.isError);
+          assert(call.result.content[0].text.includes('VOLTAGE_DOMAIN_CLASH'));
+          child.kill();
+          resolve();
+        } catch (err) {
+          child.kill();
+          reject(err);
+        }
+      }
+    });
+
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } }) + '\n');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) + '\n');
+    child.stdin.write(JSON.stringify({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: {
+        name: 'pinsync_audit_project',
+        arguments: { projectPath: path.join(ROOT, 'examples/case1-stm32-audit-fix') },
+      },
+    }) + '\n');
+  });
+
+  console.log('  ✓ Web Studio HTTP API 与 stdio MCP Server（5 工具）测试全部通过！');
+}
+
 (async () => {
   cleanTmp();
   const bridge = new LcedaCliBridge();
@@ -117,9 +212,10 @@ async function testCase3RemapAndEcoSync() {
   await testCase1AuditAndCliAutoFix();
   await testCase2Esp32Codegen();
   await testCase3RemapAndEcoSync();
+  await testWebStudioAndMcpServer();
 
   cleanTmp();
-  console.log('\n✅ 全部端到端测试（Case 1 / Case 2 / Case 3 + 异常拦截）100% 通过！');
+  console.log('\n✅ 全部端到端测试（Case 1 / Case 2 / Case 3 + Web Studio + MCP）100% 通过！');
 })().catch((err) => {
   console.error('\n❌ 测试失败:', err);
   process.exit(1);

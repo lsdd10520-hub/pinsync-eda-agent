@@ -97,11 +97,48 @@ node bin/pinsync.js benchmark --providers deepseek,gemini
 
 ---
 
-## 四、项目目录结构
+## 四、PinSync Web Studio 可视化工作台 & MCP 工具服务
+
+### 1. 启动 Web Studio（零依赖本地图形工作台）
+```bash
+npm run ui
+# 默认打开 http://127.0.0.1:3456 （支持 --port 自定义端口）
+```
+- **交互式芯片封装图**：自动绘制当前 MCU（如 `LQFP-48` / `ESP32-S3-WROOM-1`）引脚封装图，红色高亮隐患引脚、蓝色标出外设总线。
+- **沙箱安全隔离**：所有在网页端触发的 CLI 自动修图和挪脚改版均只写入 `runs/ui-sandbox/<case>/`，绝不污染 `examples/` 原始用例，可随时点击右上角「恢复初始样例」。
+- **内置一键演示按钮**：支持一键演示 `PA5 -> PA6` 正常改版同步，以及 `PA5 -> PB0` 被占用引脚冲突安全拦截。
+
+### 2. 挂载为标准 MCP Server（Antigravity / Cursor / Claude Desktop）
+PinSync 提供标准 stdio JSON-RPC MCP 服务（支持换行分隔与 `Content-Length` 双分帧）：
+```json
+{
+  "mcpServers": {
+    "pinsync-eda": {
+      "command": "node",
+      "args": ["<你的仓库路径>/bin/pinsync.js", "mcp"]
+    }
+  }
+}
+```
+暴露 5 个工具：`pinsync_audit_project`、`pinsync_auto_fix_project`、`pinsync_generate_firmware`、`pinsync_remap_pins`、`pinsync_diff_eco`。
+
+---
+
+## 五、3 分钟参赛演示视频录制脚本（无需露脸/专业剪辑）
+
+1. **0:00 ~ 0:30 · 痛点引入 & 启动工作台**：运行 `npm run ui` 打开浏览器 `http://127.0.0.1:3456`，展示真实加载的 Case 1 STM32 `.eprj3` 封装图，点击红色高亮引脚查看 5V 灌入/I2C 缺上拉/UART 反接/BOOT0 悬空隐患。
+2. **0:30 ~ 1:20 · 一键 CLI 自动修图闭环**：点击「调用 lceda-pro CLI 一键修复原理图」，展示后台真实调起嘉立创EDA无头 CLI 加阻改线并重跑官方 ERC=0，界面隐患计数实时清零。
+3. **1:20 ~ 2:00 · 跨平台固件代码生成**：切换至 Case 2 ESP32-S3 工程，进入「多平台驱动代码生成」Tab，分别切换 `ESP-IDF` 与 `Arduino` 生成 `board_pins.h` 与初始化代码。
+4. **2:00 ~ 2:45 · 自然语言挪脚 + 冲突拦截**：切换至 Case 3 STM32 工程，先点击「演示冲突拦截 (PA5→PB0)」展示 `409 Conflict` 安全拦截，再点击「演示正常改版 (PA5→PA6)」展示 C 代码与 `ECO_CHANGELOG.md` 同步更新。
+5. **2:45 ~ 3:00 · 命令行测试收尾**：切回终端运行 `npm test`，展示 Case 1~3 + Web Studio + MCP 全部绿色通过。
+
+---
+
+## 六、项目目录结构
 
 ```text
 pinsync-eda-agent/
-├── bin/pinsync.js               # CLI 命令行入口
+├── bin/pinsync.js               # CLI / UI / MCP 统一命令行入口
 ├── src/
 │   ├── bridge/lceda-cli.js      # lceda-pro CLI 自动探测与会话/脚本执行封装
 │   ├── parser/eprj3-parser.js   # .eprj3 / .esch2 最终一致性日志流解析与并查集网表提取
@@ -110,12 +147,14 @@ pinsync-eda-agent/
 │   ├── codegen/firmware-generator.js# STM32 HAL / ESP-IDF / Arduino 代码生成器
 │   ├── autofix/sch-patcher.js   # 基于 Source API 的 CLI 自动修复补丁器
 │   ├── eco/pin-remap-sync.js    # 硬件挪脚改版 + 软硬联动 ECO 同步引擎
-│   ├── llm/model-client.js      # 多厂商大模型统一适配器
+│   ├── server/                  # Web Studio 本地 HTTP 服务与交互式芯片封装前端
+│   ├── mcp/mcp-server.js        # 标准 stdio MCP 工具服务器
+│   ├── llm/model-client.js      # 多厂商大模型统一适配器（含 custom 中转）
 │   └── agent/pinsync-agent.js   # Agent 编排与多模型基准评测
 ├── skills/pinsync-eda/SKILL.md  # 标准 Agent Skill 定义
 ├── examples/                    # 3 个真实 .eprj3 测试案例
 ├── scripts/build-examples.js    # 案例工程可复现生成脚本
-├── test/run-tests.js            # 端到端验收测试套件
-├── ACCEPTANCE_TABLE.md          # 目标验收表
+├── test/run-tests.js            # 端到端验收测试套件（Tests 1~4）
+├── ACCEPTANCE_TABLE.md          # 目标验收表（G1~G8）
 └── README.md
 ```
