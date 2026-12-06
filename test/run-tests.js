@@ -118,6 +118,12 @@ async function testWebStudioAndMcpServer() {
     assert.strictEqual(projRes.ok, true);
     assert(projRes.projects.length >= 3, '应至少列出 3 个内置示例工程');
 
+    await (await fetch(`${web.url}/api/reset-sandbox`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caseId: 'case1-stm32-audit-fix' }),
+    })).json();
+
     const inspRes = await (await fetch(`${web.url}/api/inspect`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

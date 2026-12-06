@@ -622,6 +622,20 @@
       renderIssues(audit.issues);
     }
 
+    function formatLocation(loc) {
+      if (!loc) return '全局';
+      if (typeof loc === 'string') return loc;
+      const parts = [];
+      if (loc.designator) {
+        const pinPart = loc.pinName ? `.${loc.pinName}` : '';
+        const numPart = loc.pinNumber ? ` (Pin ${loc.pinNumber})` : '';
+        parts.push(`${loc.designator}${pinPart}${numPart}`);
+      }
+      if (loc.peer) parts.push(`↔ ${loc.peer}`);
+      if (loc.net) parts.push(`网络 [${loc.net}]`);
+      return parts.length ? parts.join(' · ') : JSON.stringify(loc);
+    }
+
     function renderIssues(issues) {
       const wrap = $('issueList');
       if (!issues.length) {
@@ -637,11 +651,15 @@
             </div>
             <span style="font-size:11px;color:var(--muted);">${iss.autoFixable ? '✨ 支持 CLI 自动修复' : '需人工核对'}</span>
           </div>
-          <div style="font-size:12px;color:#cbd5e1;margin-bottom:4px;"><strong>位置:</strong> ${escapeHtml(iss.location)}</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:4px;"><strong>位置:</strong> ${escapeHtml(formatLocation(iss.location))}</div>
           <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${escapeHtml(iss.detail)}</div>
           <div style="font-size:12px;color:#7dd3fc;"><strong>修复建议:</strong> ${escapeHtml(iss.suggestion)}</div>
         </div>
       `).join('');
+    }
+
+    function resetPinDetailBox() {
+      $('pinDetailBox').innerHTML = '点击芯片周围任意引脚，即可查看它的<strong>物理脚号、GPIO、所属网络、5V 耐压能力</strong>及关联的审查建议。';
     }
 
     async function loadCase(caseId) {
@@ -650,6 +668,7 @@
       $('aiExplainBox').innerHTML = '';
       $('remapBanner').innerHTML = '';
       $('ecoOutput').style.display = 'none';
+      resetPinDetailBox();
       const data = await api('/api/inspect', 'POST', { caseId });
       renderInspect(data);
     }

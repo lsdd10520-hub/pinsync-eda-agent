@@ -109,6 +109,20 @@ function classifyPinRole(pin, profile, gpioName) {
   return 'OTHER';
 }
 
+function formatLocation(loc) {
+  if (!loc) return '';
+  if (typeof loc === 'string') return loc;
+  const parts = [];
+  if (loc.designator) {
+    const pinPart = loc.pinName ? `.${loc.pinName}` : '';
+    const numPart = loc.pinNumber ? ` (Pin ${loc.pinNumber})` : '';
+    parts.push(`${loc.designator}${pinPart}${numPart}`);
+  }
+  if (loc.peer) parts.push(loc.peer);
+  if (loc.net) parts.push(loc.net);
+  return parts.join(' ');
+}
+
 function buildChipLayout(parsed, audit, bindingsModel) {
   const mcus = detectMcuComponents(parsed.components);
   if (mcus.length === 0) {
@@ -142,7 +156,7 @@ function buildChipLayout(parsed, audit, bindingsModel) {
 
     // 匹配关联审查问题（按网络名、引脚名或 GPIO 名精准关联）
     const pinIssues = audit.issues.filter((iss) => {
-      const hay = `${iss.location || ''} ${iss.title || ''} ${iss.detail || ''}`.toUpperCase();
+      const hay = `${formatLocation(iss.location)} ${iss.title || ''} ${iss.detail || ''}`.toUpperCase();
       if (net && hay.includes(net.toUpperCase())) return true;
       if (gpio && new RegExp(`\\b${gpio.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(hay)) return true;
       if (pin.pinName && pin.pinName.length >= 2 && new RegExp(`\\b${pin.pinName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(hay)) return true;
